@@ -1,0 +1,488 @@
+{
+    "info": {
+        "_postman_id": "a1b2c3d4-5678-90ab-cdef-1234567890ab",
+        "name": "NewApp Smart Home API",
+        "description": "Collection for testing ApiGateway (port 5000) and TelemetryGateway (port 5001)",
+        "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    },
+    "item": [
+        {
+            "name": "ApiGateway",
+            "item": [
+                {
+                    "name": "Buildings",
+                    "item": [
+                        {
+                            "name": "Get All Buildings",
+                            "request": {
+                                "method": "GET",
+                                "header": [],
+                                "url": {
+                                    "raw": "{{apiGatewayUrl}}/api/v1/buildings",
+                                    "host": ["{{apiGatewayUrl}}"],
+                                    "path": ["api", "v1", "buildings"]
+                                },
+                                "description": "Get all buildings with their modules and devices"
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "Create Building",
+                            "request": {
+                                "method": "POST",
+                                "header": [
+                                    { "key": "Content-Type", "value": "application/json" }
+                                ],
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n    \"name\": \"Main Office\",\n    \"type\": 0\n}",
+                                    "options": { "raw": { "language": "json" } }
+                                },
+                                "url": {
+                                    "raw": "{{apiGatewayUrl}}/api/v1/building",
+                                    "host": ["{{apiGatewayUrl}}"],
+                                    "path": ["api", "v1", "building"]
+                                },
+                                "description": "Create a new building. type: 0=House, 1=Apartment, 2=Warehouse"
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "Update Building",
+                            "request": {
+                                "method": "PUT",
+                                "header": [
+                                    { "key": "Content-Type", "value": "application/json" }
+                                ],
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n    \"name\": \"Updated Office\",\n    \"type\": 1\n}",
+                                    "options": { "raw": { "language": "json" } }
+                                },
+                                "url": {
+                                    "raw": "{{apiGatewayUrl}}/api/v1/building/1",
+                                    "host": ["{{apiGatewayUrl}}"],
+                                    "path": ["api", "v1", "building", "1"]
+                                },
+                                "description": "Update building name and type"
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "Assign Module to Building",
+                            "request": {
+                                "method": "POST",
+                                "header": [],
+                                "url": {
+                                    "raw": "{{apiGatewayUrl}}/api/v1/building/1/module/1",
+                                    "host": ["{{apiGatewayUrl}}"],
+                                    "path": ["api", "v1", "building", "1", "module", "1"]
+                                },
+                                "description": "Assign an existing module to a building"
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "Remove Module from Building",
+                            "request": {
+                                "method": "POST",
+                                "header": [],
+                                "url": {
+                                    "raw": "{{apiGatewayUrl}}/api/v1/building/1/remove-module/1",
+                                    "host": ["{{apiGatewayUrl}}"],
+                                    "path": ["api", "v1", "building", "1", "remove-module", "1"]
+                                },
+                                "description": "Remove a module from a building"
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "Assign Device to Building",
+                            "request": {
+                                "method": "POST",
+                                "header": [],
+                                "url": {
+                                    "raw": "{{apiGatewayUrl}}/api/v1/building/1/device/1",
+                                    "host": ["{{apiGatewayUrl}}"],
+                                    "path": ["api", "v1", "building", "1", "device", "1"]
+                                },
+                                "description": "Assign an existing device to a building"
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "Remove Device from Building",
+                            "request": {
+                                "method": "POST",
+                                "header": [],
+                                "url": {
+                                    "raw": "{{apiGatewayUrl}}/api/v1/building/1/remove-device/1",
+                                    "host": ["{{apiGatewayUrl}}"],
+                                    "path": ["api", "v1", "building", "1", "remove-device", "1"]
+                                },
+                                "description": "Remove a device from a building"
+                            },
+                            "response": []
+                        }
+                    ]
+                },
+                {
+                    "name": "Devices",
+                    "item": [
+                        {
+                            "name": "Get All Devices",
+                            "request": {
+                                "method": "GET",
+                                "header": [],
+                                "url": {
+                                    "raw": "{{apiGatewayUrl}}/api/v1/devices",
+                                    "host": ["{{apiGatewayUrl}}"],
+                                    "path": ["api", "v1", "devices"]
+                                },
+                                "description": "Get all registered devices"
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "Create Device",
+                            "request": {
+                                "method": "POST",
+                                "header": [
+                                    { "key": "Content-Type", "value": "application/json" }
+                                ],
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n    \"name\": \"Living Room Thermometer\",\n    \"description\": \"Temperature sensor in the living room\",\n    \"serialNumber\": \"SN-001\",\n    \"locationAddress\": \"Living Room\",\n    \"mode\": 0,\n    \"type\": 1,\n    \"unit\": 0,\n    \"minValue\": -10.0,\n    \"maxValue\": 50.0\n}",
+                                    "options": { "raw": { "language": "json" } }
+                                },
+                                "url": {
+                                    "raw": "{{apiGatewayUrl}}/api/v1/device",
+                                    "host": ["{{apiGatewayUrl}}"],
+                                    "path": ["api", "v1", "device"]
+                                },
+                                "description": "Create a new device (starts Inactive). mode: 0=Passive,1=Active. type: 1=Temperature,2=Humidity,3=Motion,4=Relay,5=Light,6=Lock,7=Camera,8=Switch,9=Sensor,10=CCTV. unit: 0=Celsius,1=AirQuality,2=AirSpeed,3=Humidity,7=PowerConsumption,8=LightIntensity"
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "Update Device",
+                            "request": {
+                                "method": "PUT",
+                                "header": [
+                                    { "key": "Content-Type", "value": "application/json" }
+                                ],
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n    \"name\": \"Living Room Thermometer v2\",\n    \"description\": \"Updated temperature sensor\",\n    \"serialNumber\": \"SN-001\",\n    \"locationAddress\": \"Living Room\",\n    \"status\": 1,\n    \"mode\": 0,\n    \"type\": 1,\n    \"unit\": 0,\n    \"minValue\": -20.0,\n    \"maxValue\": 60.0\n}",
+                                    "options": { "raw": { "language": "json" } }
+                                },
+                                "url": {
+                                    "raw": "{{apiGatewayUrl}}/api/v1/device/1",
+                                    "host": ["{{apiGatewayUrl}}"],
+                                    "path": ["api", "v1", "device", "1"]
+                                },
+                                "description": "Update device properties. status: 0=Inactive,1=Active,2=Error,3=Maintenance,4=Disconnected"
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "Delete Device",
+                            "request": {
+                                "method": "DELETE",
+                                "header": [],
+                                "url": {
+                                    "raw": "{{apiGatewayUrl}}/api/v1/device/1",
+                                    "host": ["{{apiGatewayUrl}}"],
+                                    "path": ["api", "v1", "device", "1"]
+                                },
+                                "description": "Delete a device and publish DeviceDeletedEvent"
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "Activate Device",
+                            "request": {
+                                "method": "POST",
+                                "header": [],
+                                "url": {
+                                    "raw": "{{apiGatewayUrl}}/api/v1/device/1/activate",
+                                    "host": ["{{apiGatewayUrl}}"],
+                                    "path": ["api", "v1", "device", "1", "activate"]
+                                },
+                                "description": "Activate a device — starts telemetry collection"
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "Deactivate Device",
+                            "request": {
+                                "method": "POST",
+                                "header": [],
+                                "url": {
+                                    "raw": "{{apiGatewayUrl}}/api/v1/device/1/deactivate",
+                                    "host": ["{{apiGatewayUrl}}"],
+                                    "path": ["api", "v1", "device", "1", "deactivate"]
+                                },
+                                "description": "Deactivate a device — stops telemetry collection"
+                            },
+                            "response": []
+                        }
+                    ]
+                },
+                {
+                    "name": "Modules",
+                    "item": [
+                        {
+                            "name": "Get All Modules",
+                            "request": {
+                                "method": "GET",
+                                "header": [],
+                                "url": {
+                                    "raw": "{{apiGatewayUrl}}/api/v1/modules",
+                                    "host": ["{{apiGatewayUrl}}"],
+                                    "path": ["api", "v1", "modules"]
+                                },
+                                "description": "Get all modules with their devices"
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "Create Module",
+                            "request": {
+                                "method": "POST",
+                                "header": [
+                                    { "key": "Content-Type", "value": "application/json" }
+                                ],
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n    \"name\": \"Floor 1 Module\",\n    \"description\": \"Controller module for floor 1\",\n    \"serialNumber\": \"MOD-001\",\n    \"status\": 0\n}",
+                                    "options": { "raw": { "language": "json" } }
+                                },
+                                "url": {
+                                    "raw": "{{apiGatewayUrl}}/api/v1/module",
+                                    "host": ["{{apiGatewayUrl}}"],
+                                    "path": ["api", "v1", "module"]
+                                },
+                                "description": "Create a new module"
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "Update Module",
+                            "request": {
+                                "method": "PUT",
+                                "header": [
+                                    { "key": "Content-Type", "value": "application/json" }
+                                ],
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n    \"name\": \"Floor 1 Module v2\",\n    \"description\": \"Updated controller module\",\n    \"serialNumber\": \"MOD-001\",\n    \"status\": 1\n}",
+                                    "options": { "raw": { "language": "json" } }
+                                },
+                                "url": {
+                                    "raw": "{{apiGatewayUrl}}/api/v1/module/1",
+                                    "host": ["{{apiGatewayUrl}}"],
+                                    "path": ["api", "v1", "module", "1"]
+                                },
+                                "description": "Update module properties"
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "Delete Module",
+                            "request": {
+                                "method": "DELETE",
+                                "header": [],
+                                "url": {
+                                    "raw": "{{apiGatewayUrl}}/api/v1/module/1",
+                                    "host": ["{{apiGatewayUrl}}"],
+                                    "path": ["api", "v1", "module", "1"]
+                                },
+                                "description": "Delete a module (fails if it has active devices)"
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "Activate Module",
+                            "request": {
+                                "method": "POST",
+                                "header": [],
+                                "url": {
+                                    "raw": "{{apiGatewayUrl}}/api/v1/module/1/activate",
+                                    "host": ["{{apiGatewayUrl}}"],
+                                    "path": ["api", "v1", "module", "1", "activate"]
+                                },
+                                "description": "Activate a module — resumes telemetry for all active devices in it"
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "Deactivate Module",
+                            "request": {
+                                "method": "POST",
+                                "header": [],
+                                "url": {
+                                    "raw": "{{apiGatewayUrl}}/api/v1/module/1/deactivate",
+                                    "host": ["{{apiGatewayUrl}}"],
+                                    "path": ["api", "v1", "module", "1", "deactivate"]
+                                },
+                                "description": "Deactivate a module — suspends telemetry for all devices in it"
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "Assign Device to Module",
+                            "request": {
+                                "method": "POST",
+                                "header": [],
+                                "url": {
+                                    "raw": "{{apiGatewayUrl}}/api/v1/module/1/assign-device/1",
+                                    "host": ["{{apiGatewayUrl}}"],
+                                    "path": ["api", "v1", "module", "1", "assign-device", "1"]
+                                },
+                                "description": "Assign an existing device to a module"
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "Remove Device from Module",
+                            "request": {
+                                "method": "POST",
+                                "header": [],
+                                "url": {
+                                    "raw": "{{apiGatewayUrl}}/api/v1/module/1/remove-device/1",
+                                    "host": ["{{apiGatewayUrl}}"],
+                                    "path": ["api", "v1", "module", "1", "remove-device", "1"]
+                                },
+                                "description": "Remove a device from a module"
+                            },
+                            "response": []
+                        }
+                    ]
+                },
+                {
+                    "name": "Telemetry",
+                    "item": [
+                        {
+                            "name": "Get All Telemetry Devices",
+                            "request": {
+                                "method": "GET",
+                                "header": [],
+                                "url": {
+                                    "raw": "{{apiGatewayUrl}}/api/v1/telemetry",
+                                    "host": ["{{apiGatewayUrl}}"],
+                                    "path": ["api", "v1", "telemetry"]
+                                },
+                                "description": "Get all devices tracked by TelemetryService (via MassTransit)"
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "Get Device Readings",
+                            "request": {
+                                "method": "GET",
+                                "header": [],
+                                "url": {
+                                    "raw": "{{apiGatewayUrl}}/api/v1/telemetry/1/readings",
+                                    "host": ["{{apiGatewayUrl}}"],
+                                    "path": ["api", "v1", "telemetry", "1", "readings"]
+                                },
+                                "description": "Get all telemetry readings for a device"
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "Get Device Latest Reading",
+                            "request": {
+                                "method": "GET",
+                                "header": [],
+                                "url": {
+                                    "raw": "{{apiGatewayUrl}}/api/v1/telemetry/1/latest",
+                                    "host": ["{{apiGatewayUrl}}"],
+                                    "path": ["api", "v1", "telemetry", "1", "latest"]
+                                },
+                                "description": "Get the most recent telemetry reading for a device"
+                            },
+                            "response": []
+                        }
+                    ]
+                },
+                {
+                    "name": "Alerts",
+                    "item": [
+                        {
+                            "name": "Get All Alerts",
+                            "request": {
+                                "method": "GET",
+                                "header": [],
+                                "url": {
+                                    "raw": "{{apiGatewayUrl}}/api/v1/alerts",
+                                    "host": ["{{apiGatewayUrl}}"],
+                                    "path": ["api", "v1", "alerts"]
+                                },
+                                "description": "Get all alerts from AlertService (via MassTransit)"
+                            },
+                            "response": []
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "name": "TelemetryGateway",
+            "item": [
+                {
+                    "name": "Submit Telemetry Reading",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            { "key": "Content-Type", "value": "application/json" }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"deviceId\": 1,\n    \"name\": \"Living Room Thermometer\",\n    \"unit\": 0,\n    \"value\": 22.5,\n    \"type\": 1\n}",
+                            "options": { "raw": { "language": "json" } }
+                        },
+                        "url": {
+                            "raw": "{{telemetryGatewayUrl}}/telemetry",
+                            "host": ["{{telemetryGatewayUrl}}"],
+                            "path": ["telemetry"]
+                        },
+                        "description": "Send a telemetry reading from a device. Device must be registered and active. unit: 0=Celsius,1=AirQuality,2=AirSpeed,3=Humidity. type: 1=Temperature,2=Humidity,3=Motion..."
+                    },
+                    "response": []
+                }
+            ]
+        }
+    ],
+    "event": [
+        {
+            "listen": "prerequest",
+            "script": {
+                "type": "text/javascript",
+                "exec": [""]
+            }
+        },
+        {
+            "listen": "test",
+            "script": {
+                "type": "text/javascript",
+                "exec": [""]
+            }
+        }
+    ],
+    "variable": [
+        {
+            "key": "apiGatewayUrl",
+            "value": "http://localhost:5000",
+            "type": "string",
+            "description": "ApiGateway base URL (docker: 5000, local: 5211)"
+        },
+        {
+            "key": "telemetryGatewayUrl",
+            "value": "http://localhost:5001",
+            "type": "string",
+            "description": "TelemetryGateway base URL (docker: 5001, local: 5181)"
+        }
+    ]
+}

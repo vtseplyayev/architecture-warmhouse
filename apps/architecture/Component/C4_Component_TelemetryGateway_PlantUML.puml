@@ -1,0 +1,33 @@
+@startuml TelemetryGateway_Component
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+LAYOUT_WITH_LEGEND()
+title C4 Component Diagram — TelemetryGateway
+
+Container_Boundary(tg, "TelemetryGateway") {
+    Component(gw_api, "Gateway API", "ASP.NET Core", "Принимает телеметрию от реальных IoT-устройств (HTTP POST). Проверяет, зарегистрировано ли устройство, и публикует TelemetryReceivedEvent.")
+    Component(dev_created, "DeviceCreatedConsumer", "MassTransit Consumer", "Создаёт локальную запись GatewayDevice при получении DeviceCreatedEvent.")
+    Component(dev_updated, "DeviceUpdatedConsumer", "MassTransit Consumer", "Обновляет GatewayDevice при получении DeviceUpdatedEvent.")
+    Component(dev_deleted, "DeviceDeletedConsumer", "MassTransit Consumer", "Удаляет GatewayDevice при получении DeviceDeletedEvent.")
+    Component(dev_activate, "DeviceActivateDeactivateConsumer", "MassTransit Consumer", "Меняет статус GatewayDevice (активен/неактивен).")
+    Component(db_ctx, "ApplicationDbContext", "Entity Framework Core", "ORM-слой. Управляет сущностью GatewayDevice.")
+}
+
+ContainerDb_Ext(db_gw, "PostgreSQL (TelemetryGateway)", "PostgreSQL", "Хранит GatewayDevice.")
+Container_Ext(rmq, "RabbitMQ", "Message Broker", "Асинхронный брокер сообщений.")
+System_Ext(iot, "IoT-устройства", "Физические датчики, отправляют телеметрию по HTTP.")
+
+Rel(iot, gw_api, "POST /telemetry", "HTTP")
+Rel(gw_api, db_ctx, "Проверяет наличие GatewayDevice")
+Rel(gw_api, rmq, "Публикует TelemetryReceivedEvent", "AMQP")
+Rel(rmq, dev_created, "DeviceCreatedEvent", "AMQP")
+Rel(rmq, dev_updated, "DeviceUpdatedEvent", "AMQP")
+Rel(rmq, dev_deleted, "DeviceDeletedEvent", "AMQP")
+Rel(rmq, dev_activate, "DeviceActivateDeactivateEvent", "AMQP")
+Rel(dev_created, db_ctx, "Создаёт GatewayDevice")
+Rel(dev_updated, db_ctx, "Обновляет GatewayDevice")
+Rel(dev_deleted, db_ctx, "Удаляет GatewayDevice")
+Rel(dev_activate, db_ctx, "Обновляет статус GatewayDevice")
+Rel(db_ctx, db_gw, "SQL запросы", "TCP 5432")
+
+@enduml

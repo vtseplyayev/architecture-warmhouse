@@ -1,0 +1,449 @@
+asyncapi: "2.6.0"
+info:
+  title: SmartHouse — AsyncAPI (Event-Driven)
+  version: "1.0.0"
+  description: |
+    Описывает асинхронное взаимодействие между микросервисами SmartHouse
+    через брокер сообщений RabbitMQ (MassTransit).
+
+    **Паттерны взаимодействия:**
+    - **Publish/Subscribe** — событие публикуется одним сервисом и потребляется одним или несколькими подписчиками.
+    - **Request/Response** — синхронный запрос через RabbitMQ: инициатор ждёт ответа от потребителя.
+
+servers:
+  rabbitmq:
+    url: amqp://localhost:5672
+    protocol: amqp
+    description: RabbitMQ брокер сообщений
+
+defaultContentType: application/json
+
+channels:
+
+  # ── Device Events (Publish/Subscribe) ────────────────────────────────────
+
+  smarthouse.device.created:
+    description: |
+      Событие создания нового IoT-устройства.
+      **Издатель:** ApiGateway (DeviceController).
+      **Подписчики:** TelemetryGateway, DeviceSimulatorService, TelemetryService.
+    publish:
+      operationId: onDeviceCreated
+      summary: Устройство создано в ApiGateway
+      message:
+        $ref: "#/components/messages/DeviceCreatedEvent"
+
+  smarthouse.device.updated:
+    description: |
+      Событие обновления атрибутов устройства (имя, пороги, адрес и т.д.).
+      **Издатель:** ApiGateway.
+      **Подписчики:** TelemetryGateway, DeviceSimulatorService, TelemetryService.
+    publish:
+      operationId: onDeviceUpdated
+      summary: Атрибуты устройства изменены
+      message:
+        $ref: "#/components/messages/DeviceUpdatedEvent"
+
+  smarthouse.device.deleted:
+    description: |
+      Событие удаления устройства.
+      **Издатель:** ApiGateway.
+      **Подписчики:** TelemetryGateway, DeviceSimulatorService, TelemetryService.
+    publish:
+      operationId: onDeviceDeleted
+      summary: Устройство удалено из ApiGateway
+      message:
+        $ref: "#/components/messages/DeviceDeletedEvent"
+
+  smarthouse.device.activate-deactivate:
+    description: |
+      Событие изменения статуса устройства (Active / Inactive).
+      **Издатель:** ApiGateway.
+      **Подписчики:** TelemetryGateway, DeviceSimulatorService, TelemetryService.
+    publish:
+      operationId: onDeviceActivateDeactivate
+      summary: Статус устройства изменён
+      message:
+        $ref: "#/components/messages/DeviceActivateDeactivateEvent"
+
+  # ── Telemetry Events (Publish/Subscribe) ─────────────────────────────────
+
+  smarthouse.telemetry.received:
+    description: |
+      Показание телеметрии от реального IoT-устройства, прошедшее через TelemetryGateway.
+      **Издатель:** TelemetryGateway.
+      **Подписчики:** TelemetryService.
+    publish:
+      operationId: onTelemetryReceived
+      summary: Телеметрия получена от реального IoT-устройства
+      message:
+        $ref: "#/components/messages/TelemetryReceivedEvent"
+
+  smarthouse.telemetry.simulation-received:
+    description: |
+      Симулированное показание телеметрии от DeviceSimulatorService.
+      **Издатель:** DeviceSimulatorService.
+      **Подписчики:** TelemetryService.
+    publish:
+      operationId: onTelemetrySimulationReceived
+      summary: Симулированная телеметрия сгенерирована
+      message:
+        $ref: "#/components/messages/TelemetrySimulationReceivedEvent"
+
+  smarthouse.telemetry.out-of-range:
+    description: |
+      Показание телеметрии вышло за пределы допустимого диапазона [MinValue, MaxValue].
+      **Издатель:** TelemetryService (TelemetryReceivedConsumer / TelemetrySimulationReceivedConsumer).
+      **Подписчики:** AlertService.
+    publish:
+      operationId: onTelemetryOutOfRange
+      summary: Показание выходит за пороговые значения
+      message:
+        $ref: "#/components/messages/TelemetryOutOfRangeEvent"
+
+  # ── Request/Response через RabbitMQ (MassTransit) ─────────────────────────
+
+  smarthouse.telemetry.get-all-devices.request:
+    description: |
+      **Request/Response.** ApiGateway запрашивает список всех устройств телеметрии.
+      **Инициатор:** ApiGateway → **Обработчик:** TelemetryService.
+    subscribe:
+      operationId: handleGetAllTelemetryDevices
+      summary: Запрос на получение всех устройств телеметрии
+      message:
+        $ref: "#/components/messages/GetAllTelemetryDevicesRequest"
+
+  smarthouse.telemetry.get-all-devices.response:
+    description: Ответ TelemetryService на запрос GetAllTelemetryDevicesRequest.
+    publish:
+      operationId: respondGetAllTelemetryDevices
+      message:
+        $ref: "#/components/messages/GetAllTelemetryDevicesResponse"
+
+  smarthouse.telemetry.get-device-readings.request:
+    description: |
+      **Request/Response.** ApiGateway запрашивает историю показаний устройства.
+      **Инициатор:** ApiGateway → **Обработчик:** TelemetryService.
+    subscribe:
+      operationId: handleGetTelemetryDeviceReadings
+      message:
+        $ref: "#/components/messages/GetTelemetryDeviceReadingsRequest"
+
+  smarthouse.telemetry.get-device-readings.response:
+    description: Ответ TelemetryService с историей показаний.
+    publish:
+      operationId: respondGetTelemetryDeviceReadings
+      message:
+        $ref: "#/components/messages/GetTelemetryDeviceReadingsResponse"
+
+  smarthouse.alerts.get-all.request:
+    description: |
+      **Request/Response.** ApiGateway запрашивает список всех алертов.
+      **Инициатор:** ApiGateway → **Обработчик:** AlertService.
+    subscribe:
+      operationId: handleGetAllAlerts
+      message:
+        $ref: "#/components/messages/GetAllAlertsRequest"
+
+  smarthouse.alerts.get-all.response:
+    description: Ответ AlertService со списком алертов.
+    publish:
+      operationId: respondGetAllAlerts
+      message:
+        $ref: "#/components/messages/GetAllAlertsResponse"
+
+components:
+  messages:
+
+    DeviceCreatedEvent:
+      name: DeviceCreatedEvent
+      title: Устройство создано
+      payload:
+        $ref: "#/components/schemas/DeviceCreatedEventPayload"
+      examples:
+        - name: Пример
+          payload:
+            deviceId: 1
+            name: "Датчик температуры — Гостиная"
+            type: 0
+            unit: 0
+            locationAddress: "192.168.1.101"
+            minValue: 18.0
+            maxValue: 26.0
+
+    DeviceUpdatedEvent:
+      name: DeviceUpdatedEvent
+      title: Устройство обновлено
+      payload:
+        $ref: "#/components/schemas/DeviceUpdatedEventPayload"
+      examples:
+        - name: Пример
+          payload:
+            deviceId: 1
+            name: "Датчик температуры — Гостиная (v2)"
+            type: 0
+            unit: 0
+            locationAddress: "192.168.1.101"
+            status: 1
+            minValue: 17.0
+            maxValue: 27.0
+
+    DeviceDeletedEvent:
+      name: DeviceDeletedEvent
+      title: Устройство удалено
+      payload:
+        $ref: "#/components/schemas/DeviceDeletedEventPayload"
+      examples:
+        - name: Пример
+          payload:
+            deviceId: 1
+
+    DeviceActivateDeactivateEvent:
+      name: DeviceActivateDeactivateEvent
+      title: Статус устройства изменён
+      payload:
+        $ref: "#/components/schemas/DeviceActivateDeactivateEventPayload"
+      examples:
+        - name: Активация
+          payload:
+            deviceId: 1
+            status: 1
+        - name: Деактивация
+          payload:
+            deviceId: 1
+            status: 0
+
+    TelemetryReceivedEvent:
+      name: TelemetryReceivedEvent
+      title: Получена телеметрия от IoT-устройства
+      payload:
+        $ref: "#/components/schemas/TelemetryReceivedEventPayload"
+      examples:
+        - name: Пример
+          payload:
+            deviceId: 1
+            deviceName: "Датчик температуры — Гостиная"
+            unit: 0
+            type: 0
+            value: 23.7
+
+    TelemetrySimulationReceivedEvent:
+      name: TelemetrySimulationReceivedEvent
+      title: Сгенерировано симулированное показание
+      payload:
+        $ref: "#/components/schemas/TelemetrySimulationReceivedEventPayload"
+      examples:
+        - name: Пример
+          payload:
+            deviceId: 2
+            value: 19.3
+
+    TelemetryOutOfRangeEvent:
+      name: TelemetryOutOfRangeEvent
+      title: Показание вышло за пороговые значения
+      payload:
+        $ref: "#/components/schemas/TelemetryOutOfRangeEventPayload"
+      examples:
+        - name: Превышение верхнего порога
+          payload:
+            deviceId: 1
+            value: 31.5
+            minValue: 18.0
+            maxValue: 26.0
+
+    GetAllTelemetryDevicesRequest:
+      name: GetAllTelemetryDevicesRequest
+      payload:
+        type: object
+        description: Пустой запрос — возвращает все устройства
+
+    GetAllTelemetryDevicesResponse:
+      name: GetAllTelemetryDevicesResponse
+      payload:
+        type: object
+        properties:
+          devices:
+            type: array
+            items:
+              $ref: "#/components/schemas/TelemetryDeviceDto"
+
+    GetTelemetryDeviceReadingsRequest:
+      name: GetTelemetryDeviceReadingsRequest
+      payload:
+        type: object
+        properties:
+          deviceId:
+            type: integer
+
+    GetTelemetryDeviceReadingsResponse:
+      name: GetTelemetryDeviceReadingsResponse
+      payload:
+        type: object
+        properties:
+          readings:
+            type: array
+            items:
+              $ref: "#/components/schemas/TelemetryReadingDto"
+
+    GetAllAlertsRequest:
+      name: GetAllAlertsRequest
+      payload:
+        type: object
+        description: Пустой запрос — возвращает все алерты
+
+    GetAllAlertsResponse:
+      name: GetAllAlertsResponse
+      payload:
+        type: object
+        properties:
+          alerts:
+            type: array
+            items:
+              $ref: "#/components/schemas/AlertDto"
+
+  schemas:
+
+    DeviceCreatedEventPayload:
+      type: object
+      properties:
+        deviceId:
+          type: integer
+        name:
+          type: string
+        type:
+          type: integer
+          description: "0 = TemperatureSensor, 1 = HumiditySensor, 2 = PressureSensor"
+        unit:
+          type: integer
+          description: "0 = Celsius, 1 = Percent, 2 = Pascal"
+        locationAddress:
+          type: string
+        minValue:
+          type: number
+          format: float
+        maxValue:
+          type: number
+          format: float
+
+    DeviceUpdatedEventPayload:
+      type: object
+      properties:
+        deviceId:
+          type: integer
+        name:
+          type: string
+        type:
+          type: integer
+        unit:
+          type: integer
+        locationAddress:
+          type: string
+        status:
+          type: integer
+          description: "0 = Inactive, 1 = Active"
+        minValue:
+          type: number
+          format: float
+        maxValue:
+          type: number
+          format: float
+
+    DeviceDeletedEventPayload:
+      type: object
+      properties:
+        deviceId:
+          type: integer
+
+    DeviceActivateDeactivateEventPayload:
+      type: object
+      properties:
+        deviceId:
+          type: integer
+        status:
+          type: integer
+          description: "0 = Inactive, 1 = Active"
+
+    TelemetryReceivedEventPayload:
+      type: object
+      properties:
+        deviceId:
+          type: integer
+        deviceName:
+          type: string
+        unit:
+          type: integer
+        type:
+          type: integer
+        value:
+          type: number
+          format: float
+
+    TelemetrySimulationReceivedEventPayload:
+      type: object
+      properties:
+        deviceId:
+          type: integer
+        value:
+          type: number
+          format: float
+
+    TelemetryOutOfRangeEventPayload:
+      type: object
+      properties:
+        deviceId:
+          type: integer
+        value:
+          type: number
+          format: float
+        minValue:
+          type: number
+          format: float
+        maxValue:
+          type: number
+          format: float
+
+    TelemetryDeviceDto:
+      type: object
+      properties:
+        deviceId:
+          type: integer
+        name:
+          type: string
+        deviceAddress:
+          type: string
+        unit:
+          type: integer
+        status:
+          type: integer
+        minValue:
+          type: number
+          format: float
+        maxValue:
+          type: number
+          format: float
+
+    TelemetryReadingDto:
+      type: object
+      properties:
+        deviceId:
+          type: integer
+        value:
+          type: number
+          format: float
+
+    AlertDto:
+      type: object
+      properties:
+        id:
+          type: integer
+        deviceId:
+          type: integer
+        value:
+          type: number
+          format: float
+        minValue:
+          type: number
+          format: float
+        maxValue:
+          type: number
+          format: float

@@ -1,0 +1,20 @@
+@startuml AlertService_Container
+' C4 Container Diagram for AlertService (PlantUML)
+
+package "AlertService" {
+  [Alert API] as API
+  [Consumers] as Consumers
+  [ApplicationDbContext] as DbCtx
+  database "Postgres" as PG_Alert
+  [Shared] as Shared
+  cloud "RabbitMQ" as RMQ
+}
+
+API --> DbCtx : Читает/пишет
+Consumers --> DbCtx : Читает/пишет
+API --> RMQ : Публикует события, request/response
+Consumers --> RMQ : Читает события, отвечает на запросы
+API --> Shared : Использует типы
+Consumers --> Shared : Использует типы
+DbCtx --> PG_Alert : Читает/пишет
+@enduml

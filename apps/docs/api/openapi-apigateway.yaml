@@ -1,0 +1,573 @@
+openapi: "3.0.3"
+info:
+  title: SmartHouse — ApiGateway REST API
+  description: |
+    Единая точка входа для управления зданиями, устройствами и модулями.
+    Агрегирует данные телеметрии и алертов из внутренних микросервисов через RabbitMQ request/response.
+  version: "1.0.0"
+  contact:
+    name: SmartHouse Team
+
+servers:
+  - url: http://localhost:5001
+    description: Локальная среда разработки
+
+tags:
+  - name: Devices
+    description: Управление IoT-устройствами
+  - name: Buildings
+    description: Управление зданиями
+  - name: Modules
+    description: Управление модулями
+  - name: Telemetry
+    description: Просмотр телеметрии (прокси к TelemetryService)
+  - name: Alerts
+    description: Просмотр алертов (прокси к AlertService)
+
+paths:
+
+  # ── Devices ──────────────────────────────────────────────────────────────
+
+  /api/v1/devices:
+    get:
+      tags: [Devices]
+      summary: Получить список всех устройств
+      operationId: getAllDevices
+      responses:
+        "200":
+          description: Список устройств
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DeviceDto"
+              example:
+                - id: 1
+                  name: "Датчик температуры — Гостиная"
+                  description: "Основной датчик"
+                  serialNumber: "SN-001"
+                  locationAddress: "192.168.1.101"
+                  status: 1
+                  mode: 0
+                  type: 0
+                  unit: 0
+                  minValue: 18.0
+                  maxValue: 26.0
+        "500":
+          description: Внутренняя ошибка сервера
+
+  /api/v1/device:
+    post:
+      tags: [Devices]
+      summary: Создать новое устройство
+      description: |
+        Создаёт устройство в базе данных ApiGateway.
+        После сохранения публикует `DeviceCreatedEvent` в RabbitMQ — все подписчики
+        (TelemetryGateway, DeviceSimulatorService, TelemetryService) получат уведомление.
+        Устройство создаётся со статусом `Inactive`.
+      operationId: createDevice
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceCreateRequest"
+            example:
+              name: "Датчик температуры — Гостиная"
+              description: "Основной датчик"
+              serialNumber: "SN-001"
+              locationAddress: "192.168.1.101"
+              mode: 0
+              type: 0
+              unit: 0
+              minValue: 18.0
+              maxValue: 26.0
+      responses:
+        "200":
+          description: Устройство создано
+        "400":
+          description: Некорректные данные запроса
+        "500":
+          description: Внутренняя ошибка сервера
+
+  /api/v1/device/{id}:
+    put:
+      tags: [Devices]
+      summary: Обновить устройство
+      description: |
+        Обновляет атрибуты устройства.
+        Если устройство активно — публикует `DeviceUpdatedEvent` в RabbitMQ.
+      operationId: updateDevice
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Идентификатор устройства
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceUpdateRequest"
+            example:
+              name: "Датчик температуры — Гостиная (обновлён)"
+              description: "Обновлённое описание"
+              serialNumber: "SN-001"
+              locationAddress: "192.168.1.101"
+              status: 1
+              mode: 0
+              type: 0
+              unit: 0
+              minValue: 17.0
+              maxValue: 27.0
+      responses:
+        "200":
+          description: Устройство обновлено
+        "404":
+          description: Устройство не найдено
+        "500":
+          description: Внутренняя ошибка сервера
+    delete:
+      tags: [Devices]
+      summary: Удалить устройство
+      description: |
+        Удаляет устройство из базы данных ApiGateway.
+        Публикует `DeviceDeletedEvent` в RabbitMQ.
+      operationId: deleteDevice
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Идентификатор устройства
+      responses:
+        "200":
+          description: Устройство удалено
+        "404":
+          description: Устройство не найдено
+        "500":
+          description: Внутренняя ошибка сервера
+
+  /api/v1/device/{id}/activate:
+    post:
+      tags: [Devices]
+      summary: Активировать устройство
+      description: |
+        Устанавливает статус устройства `Active`.
+        Публикует `DeviceActivateDeactivateEvent` в RabbitMQ — TelemetryGateway
+        и DeviceSimulatorService начнут принимать/генерировать телеметрию для этого устройства.
+      operationId: activateDevice
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Идентификатор устройства
+      responses:
+        "200":
+          description: Устройство активировано
+        "404":
+          description: Устройство не найдено
+        "500":
+          description: Внутренняя ошибка сервера
+
+  /api/v1/device/{id}/deactivate:
+    post:
+      tags: [Devices]
+      summary: Деактивировать устройство
+      description: |
+        Устанавливает статус устройства `Inactive`.
+        Публикует `DeviceActivateDeactivateEvent` — прекращается приём/генерация телеметрии.
+      operationId: deactivateDevice
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Идентификатор устройства
+      responses:
+        "200":
+          description: Устройство деактивировано
+        "404":
+          description: Устройство не найдено
+        "500":
+          description: Внутренняя ошибка сервера
+
+  # ── Buildings ─────────────────────────────────────────────────────────────
+
+  /api/v1/buildings:
+    get:
+      tags: [Buildings]
+      summary: Получить список зданий
+      operationId: getAllBuildings
+      responses:
+        "200":
+          description: Список зданий с вложенными модулями и устройствами
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BuildingDto"
+              example:
+                - id: 1
+                  name: "Главный офис"
+                  type: 0
+                  modules: []
+                  devices: []
+
+  /api/v1/building:
+    post:
+      tags: [Buildings]
+      summary: Создать здание
+      operationId: createBuilding
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BuildingCreateRequest"
+            example:
+              name: "Главный офис"
+              type: 0
+      responses:
+        "200":
+          description: Здание создано
+        "500":
+          description: Внутренняя ошибка сервера
+
+  # ── Modules ───────────────────────────────────────────────────────────────
+
+  /api/v1/modules:
+    get:
+      tags: [Modules]
+      summary: Получить список модулей
+      operationId: getAllModules
+      responses:
+        "200":
+          description: Список модулей с вложенными устройствами
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ModuleDto"
+
+  /api/v1/module:
+    post:
+      tags: [Modules]
+      summary: Создать модуль
+      operationId: createModule
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ModuleCreateRequest"
+            example:
+              name: "Блок датчиков — 1 этаж"
+              description: "Все датчики первого этажа"
+              serialNumber: "MOD-001"
+              status: 0
+      responses:
+        "200":
+          description: Модуль создан
+        "500":
+          description: Внутренняя ошибка сервера
+
+  # ── Telemetry ─────────────────────────────────────────────────────────────
+
+  /api/v1/telemetry:
+    get:
+      tags: [Telemetry]
+      summary: Получить список устройств с телеметрией
+      description: Делает request/response запрос к TelemetryService через RabbitMQ.
+      operationId: getAllTelemetryDevices
+      responses:
+        "200":
+          description: Список устройств TelemetryService с пороговыми значениями
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TelemetryDeviceDto"
+              example:
+                - deviceId: 1
+                  name: "Датчик температуры — Гостиная"
+                  deviceAddress: "192.168.1.101"
+                  unit: 0
+                  status: 1
+                  minValue: 18.0
+                  maxValue: 26.0
+
+  /api/v1/telemetry/{deviceId}/readings:
+    get:
+      tags: [Telemetry]
+      summary: Получить историю показаний устройства
+      description: Делает request/response запрос к TelemetryService через RabbitMQ.
+      operationId: getTelemetryReadings
+      parameters:
+        - name: deviceId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Идентификатор устройства (DeviceId из ApiGateway)
+      responses:
+        "200":
+          description: Список показаний
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TelemetryReadingDto"
+              example:
+                - deviceId: 1
+                  value: 22.5
+                - deviceId: 1
+                  value: 23.1
+        "404":
+          description: Устройство не найдено
+
+  /api/v1/telemetry/{deviceId}/latest:
+    get:
+      tags: [Telemetry]
+      summary: Получить последнее показание устройства
+      description: Делает request/response запрос к TelemetryService через RabbitMQ.
+      operationId: getLatestTelemetryReading
+      parameters:
+        - name: deviceId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Идентификатор устройства
+      responses:
+        "200":
+          description: Последнее показание
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TelemetryReadingDto"
+              example:
+                deviceId: 1
+                value: 23.1
+        "404":
+          description: Устройство не найдено
+
+  # ── Alerts ────────────────────────────────────────────────────────────────
+
+  /api/v1/alerts:
+    get:
+      tags: [Alerts]
+      summary: Получить список всех алертов
+      description: Делает request/response запрос к AlertService через RabbitMQ.
+      operationId: getAllAlerts
+      responses:
+        "200":
+          description: Список алертов
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AlertDto"
+              example:
+                - id: 1
+                  deviceId: 1
+                  value: 31.5
+                  minValue: 18.0
+                  maxValue: 26.0
+
+components:
+  schemas:
+
+    DeviceDto:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: Уникальный идентификатор устройства
+        name:
+          type: string
+        description:
+          type: string
+        serialNumber:
+          type: string
+        locationAddress:
+          type: string
+          description: IP-адрес или физический адрес устройства
+        status:
+          $ref: "#/components/schemas/DeviceStatus"
+        mode:
+          type: integer
+        type:
+          $ref: "#/components/schemas/DeviceType"
+        unit:
+          $ref: "#/components/schemas/UnitType"
+        minValue:
+          type: number
+          format: float
+        maxValue:
+          type: number
+          format: float
+
+    DeviceCreateRequest:
+      type: object
+      required: [name, serialNumber, type, unit, minValue, maxValue]
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        serialNumber:
+          type: string
+        locationAddress:
+          type: string
+        mode:
+          type: integer
+        type:
+          $ref: "#/components/schemas/DeviceType"
+        unit:
+          $ref: "#/components/schemas/UnitType"
+        minValue:
+          type: number
+          format: float
+        maxValue:
+          type: number
+          format: float
+
+    DeviceUpdateRequest:
+      allOf:
+        - $ref: "#/components/schemas/DeviceCreateRequest"
+        - type: object
+          properties:
+            status:
+              $ref: "#/components/schemas/DeviceStatus"
+
+    BuildingDto:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        type:
+          type: integer
+        modules:
+          type: array
+          items:
+            $ref: "#/components/schemas/ModuleDto"
+        devices:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeviceDto"
+
+    BuildingCreateRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+        type:
+          type: integer
+
+    ModuleDto:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type: string
+        serialNumber:
+          type: string
+        status:
+          $ref: "#/components/schemas/DeviceStatus"
+        devices:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeviceDto"
+
+    ModuleCreateRequest:
+      type: object
+      required: [name, serialNumber]
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        serialNumber:
+          type: string
+        status:
+          $ref: "#/components/schemas/DeviceStatus"
+
+    TelemetryDeviceDto:
+      type: object
+      properties:
+        deviceId:
+          type: integer
+        name:
+          type: string
+        deviceAddress:
+          type: string
+        unit:
+          type: integer
+        status:
+          type: integer
+        minValue:
+          type: number
+          format: float
+        maxValue:
+          type: number
+          format: float
+
+    TelemetryReadingDto:
+      type: object
+      properties:
+        deviceId:
+          type: integer
+        value:
+          type: number
+          format: float
+
+    AlertDto:
+      type: object
+      properties:
+        id:
+          type: integer
+        deviceId:
+          type: integer
+        value:
+          type: number
+          format: float
+        minValue:
+          type: number
+          format: float
+        maxValue:
+          type: number
+          format: float
+
+    DeviceStatus:
+      type: integer
+      enum: [0, 1]
+      description: "0 = Inactive, 1 = Active"
+
+    DeviceType:
+      type: integer
+      enum: [0, 1, 2]
+      description: "0 = TemperatureSensor, 1 = HumiditySensor, 2 = PressureSensor"
+
+    UnitType:
+      type: integer
+      enum: [0, 1, 2]
+      description: "0 = Celsius, 1 = Percent, 2 = Pascal"

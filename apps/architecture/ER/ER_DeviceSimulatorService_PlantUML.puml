@@ -1,0 +1,23 @@
+@startuml DeviceSimulatorService_ER
+' ER Diagram for DeviceSimulatorService (PlantUML)
+
+entity SimulatedDevice {
+    * Id : int <<PK>>
+    --
+    * DeviceId : int
+    * Name : string
+    * Type : DeviceType
+    * Unit : UnitType
+    * Status : DeviceStatus
+    LastValue : float
+    * MinValue : float
+    * MaxValue : float
+}
+
+note right of SimulatedDevice
+  DeviceId — ссылка на Device
+  в ApiGateway (не FK, cross-service).
+  Синхронизируется через события.
+end note
+
+@enduml

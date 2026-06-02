@@ -1,0 +1,144 @@
+@startuml SmartHouse_ER_Overall
+' Overall ER Diagram — SmartHouse (To-Be, все микросервисы)
+' Показывает все сущности системы, их атрибуты и связи.
+' Пунктирные связи — логические (cross-service, через события, не FK на уровне БД).
+
+title ER-диаграмма — SmartHouse (сводная, все микросервисы)
+
+skinparam linetype ortho
+skinparam shadowing false
+
+' ════════════════════════════════════════════
+' ApiGateway БД
+' ════════════════════════════════════════════
+package "ApiGateway DB" #EEF6FB {
+
+    entity Building {
+        * Id : int <<PK>>
+        --
+        * Name : string
+        * Type : BuildingType
+    }
+
+    entity Module {
+        * Id : int <<PK>>
+        --
+        * Name : string
+        Description : string
+        SerialNumber : string
+        * Status : DeviceStatus
+        * BuildingId : int <<FK>>
+    }
+
+    entity Device {
+        * Id : int <<PK>>
+        --
+        * Name : string
+        Description : string
+        * SerialNumber : string
+        LocationAddress : string
+        * Status : DeviceStatus
+        Mode : int
+        * Type : DeviceType
+        * Unit : UnitType
+        * MinValue : float
+        * MaxValue : float
+        * ModuleId : int <<FK>>
+        * BuildingId : int <<FK>>
+    }
+
+    Building ||--o{ Module : "содержит"
+    Building ||--o{ Device : "содержит"
+    Module ||--o{ Device : "объединяет"
+}
+
+' ════════════════════════════════════════════
+' TelemetryGateway БД
+' ════════════════════════════════════════════
+package "TelemetryGateway DB" #EEF9F1 {
+
+    entity GatewayDevice {
+        * Id : int <<PK>>
+        --
+        * DeviceId : int
+        * Name : string
+        LocationAddress : string
+        * Type : DeviceType
+        * Unit : UnitType
+        * Status : DeviceStatus
+    }
+}
+
+' ════════════════════════════════════════════
+' DeviceSimulator БД
+' ════════════════════════════════════════════
+package "DeviceSimulator DB" #FFF8EE {
+
+    entity SimulatedDevice {
+        * Id : int <<PK>>
+        --
+        * DeviceId : int
+        * Name : string
+        * Type : DeviceType
+        * Unit : UnitType
+        * Status : DeviceStatus
+        LastValue : float
+        * MinValue : float
+        * MaxValue : float
+    }
+}
+
+' ════════════════════════════════════════════
+' TelemetryService БД
+' ════════════════════════════════════════════
+package "TelemetryService DB" #FEF9E7 {
+
+    entity TelemetryDevice {
+        * Id : int <<PK>>
+        --
+        * DeviceId : int
+        * Name : string
+        DeviceAddress : string
+        * Unit : UnitType
+        * Status : DeviceStatus
+        * MinValue : float
+        * MaxValue : float
+    }
+
+    entity TelemetryReading {
+        * Id : int <<PK>>
+        --
+        * TelemetryDeviceId : int <<FK>>
+        * Value : float
+        * Timestamp : datetime
+    }
+
+    TelemetryDevice ||--o{ TelemetryReading : "генерирует"
+}
+
+' ════════════════════════════════════════════
+' AlertService БД
+' ════════════════════════════════════════════
+package "AlertService DB" #FDF2F8 {
+
+    entity Alert {
+        * Id : int <<PK>>
+        --
+        * DeviceId : int
+        * Value : float
+        * MinValue : float
+        * MaxValue : float
+        * CreatedAt : datetime
+    }
+}
+
+' ════════════════════════════════════════════
+' Логические связи между сервисами
+' (через события RabbitMQ, не FK на уровне БД)
+' ════════════════════════════════════════════
+Device ..> GatewayDevice    : "DeviceCreatedEvent\n(логическая связь)"
+Device ..> SimulatedDevice  : "DeviceCreatedEvent\n(логическая связь)"
+Device ..> TelemetryDevice  : "DeviceCreatedEvent\n(логическая связь)"
+TelemetryReading ..> Alert  : "TelemetryOutOfRangeEvent\n(логическая связь)"
+
+@enduml

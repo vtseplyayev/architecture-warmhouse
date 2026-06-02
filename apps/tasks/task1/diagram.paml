@@ -1,0 +1,22 @@
+@startuml WarmHouse_C4_Context
+
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+Person(user, "Пользователь", "Владелец дома. Управляет отоплением и просматривает температуру через веб-интерфейс.")
+
+System_Boundary(warmhouse_boundary, "WarmHouse") {
+    System(monolith, "WarmHouse Monolith", "Go-приложение. Обрабатывает команды управления отоплением, принимает показания с датчиков, хранит состояние системы.")
+}
+
+System_Ext(sensors, "Датчики температуры", "IoT-устройства, установленные в комнатах дома. Отправляют показания температуры по HTTP.")
+
+SystemDb_Ext(postgres, "PostgreSQL", "Реляционная БД. Хранит данные сенсоров, показания температуры и состояние устройств отопления.")
+
+Rel(user, monolith, "Управляет отоплением, просматривает температуру", "HTTPS / REST API")
+Rel_Back(user, monolith, "Возвращает статус отопления и показания температуры", "JSON")
+
+Rel(sensors, monolith, "Отправляет показания температуры", "HTTP POST /temperature")
+
+Rel(monolith, postgres, "Читает и записывает данные сенсоров и устройств", "SQL / TCP 5432")
+
+@enduml

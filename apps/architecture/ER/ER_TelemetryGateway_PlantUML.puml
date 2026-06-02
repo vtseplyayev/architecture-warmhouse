@@ -1,0 +1,21 @@
+@startuml TelemetryGateway_ER
+' ER Diagram for TelemetryGateway (PlantUML)
+
+entity GatewayDevice {
+    * Id : int <<PK>>
+    --
+    * DeviceId : int
+    * Name : string
+    LocationAddress : string
+    * Type : DeviceType
+    * Unit : UnitType
+    * Status : DeviceStatus
+}
+
+note right of GatewayDevice
+  DeviceId — ссылка на Device
+  в ApiGateway (не FK, cross-service).
+  Синхронизируется через события.
+end note
+
+@enduml

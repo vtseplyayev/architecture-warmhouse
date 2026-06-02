@@ -1,0 +1,32 @@
+@startuml TelemetryService_ER
+' ER Diagram for TelemetryService (PlantUML)
+
+entity TelemetryDevice {
+    * Id : int <<PK>>
+    --
+    * DeviceId : int
+    * Name : string
+    DeviceAddress : string
+    * Unit : UnitType
+    * Status : DeviceStatus
+    * MinValue : float
+    * MaxValue : float
+}
+
+entity TelemetryReading {
+    * Id : int <<PK>>
+    --
+    * TelemetryDeviceId : int <<FK>>
+    * Value : float
+    * Timestamp : datetime
+}
+
+note right of TelemetryDevice
+  DeviceId — ссылка на Device
+  в ApiGateway (не FK, cross-service).
+  Синхронизируется через события.
+end note
+
+TelemetryDevice ||--o{ TelemetryReading : "генерирует"
+
+@enduml

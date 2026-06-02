@@ -1,0 +1,65 @@
+@startuml ApiGateway_ER
+' ER Diagram for ApiGateway (PlantUML)
+
+entity Building {
+    * Id : int <<PK>>
+    --
+    * Name : string
+    * Type : BuildingType
+}
+
+enum BuildingType {
+    House
+    Apartment
+    Office
+}
+
+entity Module {
+    * Id : int <<PK>>
+    --
+    * Name : string
+    Description : string
+    SerialNumber : string
+    * Status : DeviceStatus
+    * BuildingId : int <<FK>>
+}
+
+entity Device {
+    * Id : int <<PK>>
+    --
+    * Name : string
+    Description : string
+    * SerialNumber : string
+    LocationAddress : string
+    * Status : DeviceStatus
+    Mode : int
+    * Type : DeviceType
+    * Unit : UnitType
+    * MinValue : float
+    * MaxValue : float
+    * ModuleId : int <<FK>>
+    * BuildingId : int <<FK>>
+}
+
+enum DeviceStatus {
+    Active
+    Inactive
+}
+
+enum DeviceType {
+    TemperatureSensor
+    HumiditySensor
+    PressureSensor
+}
+
+enum UnitType {
+    Celsius
+    Percent
+    Pascal
+}
+
+Building ||--o{ Module : "содержит"
+Building ||--o{ Device : "содержит"
+Module ||--o{ Device : "объединяет"
+
+@enduml

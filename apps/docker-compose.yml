@@ -1,36 +1,255 @@
-version: '3.8'
-
 services:
-  postgres:
-    image: postgres:16-alpine
-    container_name: smarthome-postgres
-  ## тут нужно добавить настройки
-
-  temperature-api:
-  ## тут нужно добавить приложение
-
-  app:
-    build:
-      context: ./smart_home
-      dockerfile: Dockerfile
-    container_name: smarthome-app
-    depends_on:
-      postgres:
-        condition: service_healthy
-      temperature-api:
-        condition: service_started
+  rabbitmq:
+    image: rabbitmq:3-management
     environment:
-      - DATABASE_URL=postgres://postgres:postgres@postgres:5432/smarthome
-      - TEMPERATURE_API_URL=http://temperature-api:8081
+      RABBITMQ_DEFAULT_USER: admin
+      RABBITMQ_DEFAULT_PASS: admin
     ports:
-      - "8080:8080"
-    restart: unless-stopped
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
     networks:
-      - smarthome-network
+      - backend
+
+  prometheus:
+    image: prom/prometheus
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+    ports:
+      - "9090:9090"
+    networks:
+      - backend
+
+  grafana:
+    image: grafana/grafana
+    ports:
+      - "3000:3000"
+    networks:
+      - backend
+
+  loki:
+    image: grafana/loki
+    ports:
+      - "3100:3100"
+    networks:
+      - backend
+
+  promtail:
+    image: grafana/promtail
+    volumes:
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - ./monitoring/promtail-config.yml:/etc/promtail/config.yml
+    networks:
+      - backend
+
+  apigateway-db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: apigateway
+      POSTGRES_PASSWORD: apigateway
+      POSTGRES_DB: apigateway
+    ports:
+      - "5433:5432"
+    volumes:
+      - apigateway_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U apigateway -d apigateway"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - backend
+
+  telemetry-db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: telemetry
+      POSTGRES_PASSWORD: telemetry
+      POSTGRES_DB: telemetry
+    ports:
+      - "5434:5432"
+    volumes:
+      - telemetry_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U telemetry -d telemetry"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - backend
+
+  alert-db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: alert
+      POSTGRES_PASSWORD: alert
+      POSTGRES_DB: alert
+    ports:
+      - "5435:5432"
+    volumes:
+      - alert_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U alert -d alert"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - backend
+
+  devicesim-db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: devicesim
+      POSTGRES_PASSWORD: devicesim
+      POSTGRES_DB: devicesim
+    ports:
+      - "5436:5432"
+    volumes:
+      - devicesim_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U devicesim -d devicesim"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - backend
+
+  telemetrygateway-db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: telemetrygateway
+      POSTGRES_PASSWORD: telemetrygateway
+      POSTGRES_DB: telemetrygateway
+    ports:
+      - "5437:5432"
+    volumes:
+      - telemetrygateway_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U telemetrygateway -d telemetrygateway"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - backend
+
+  apigateway:
+    build:
+      context: ./src
+      dockerfile: Services/ApiGateway/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: https://+:443;http://+:80
+      ASPNETCORE_Kestrel__Certificates__Default__Path: /https/aspnetapp.pfx
+      ASPNETCORE_Kestrel__Certificates__Default__Password: devcert
+      ConnectionStrings__DefaultConnection: Host=apigateway-db;Port=5432;Database=apigateway;Username=apigateway;Password=apigateway
+      RabbitMQ__Host: rabbitmq
+      RabbitMQ__Username: admin
+      RabbitMQ__Password: admin
+    volumes:
+      - ${USERPROFILE}/.aspnet/https:/https:ro
+    depends_on:
+      apigateway-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - backend
+    ports:
+      - "5000:80"
+      - "5443:443"
+
+  telemetryservice:
+    build:
+      context: ./src
+      dockerfile: Services/TelemetryService/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: Host=telemetry-db;Port=5432;Database=telemetry;Username=telemetry;Password=telemetry
+      RabbitMQ__Host: rabbitmq
+      RabbitMQ__Username: admin
+      RabbitMQ__Password: admin
+    depends_on:
+      telemetry-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - backend
+
+  alertservice:
+    build:
+      context: ./src
+      dockerfile: Services/AlertService/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: Host=alert-db;Port=5432;Database=alert;Username=alert;Password=alert
+      RabbitMQ__Host: rabbitmq
+      RabbitMQ__Username: admin
+      RabbitMQ__Password: admin
+    depends_on:
+      alert-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - backend
+
+  devicesimulatorservice:
+    build:
+      context: ./src
+      dockerfile: Services/DeviceSimulatorService/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: Host=devicesim-db;Port=5432;Database=devicesim;Username=devicesim;Password=devicesim
+      RabbitMQ__Host: rabbitmq
+      RabbitMQ__Username: admin
+      RabbitMQ__Password: admin
+    depends_on:
+      devicesim-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - backend
+
+  telemetrygateway:
+    build:
+      context: ./src
+      dockerfile: Services/TelemetryGateway/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: https://+:443;http://+:80
+      ASPNETCORE_Kestrel__Certificates__Default__Path: /https/aspnetapp.pfx
+      ASPNETCORE_Kestrel__Certificates__Default__Password: devcert
+      ConnectionStrings__DefaultConnection: Host=telemetrygateway-db;Port=5432;Database=telemetrygateway;Username=telemetrygateway;Password=telemetrygateway
+      RabbitMQ__Host: rabbitmq
+      RabbitMQ__Username: admin
+      RabbitMQ__Password: admin
+    volumes:
+      - ${USERPROFILE}/.aspnet/https:/https:ro
+    depends_on:
+      telemetrygateway-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - backend
+    ports:
+      - "5001:80"
+      - "5444:443"
 
 volumes:
-  postgres_data:
+  apigateway_data:
+  telemetry_data:
+  alert_data:
+  devicesim_data:
+  telemetrygateway_data:
 
 networks:
-  smarthome-network:
+  backend:
     driver: bridge

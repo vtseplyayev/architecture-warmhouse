@@ -1,0 +1,38 @@
+@startuml SmartHouse_Context
+' C4 Context Diagram for SmartHouse (PlantUML)
+
+actor Admin as "Администратор"
+
+package "SmartHouse" {
+  [ApiGateway] as ApiGateway
+  [TelemetryService] as TelemetryService
+  [AlertService] as AlertService
+  [DeviceSimulatorService] as DeviceSimulatorService
+  [TelemetryGateway] as TelemetryGateway
+  database "Postgres (ApiGateway)" as PG_Api
+  database "Postgres (TelemetryService)" as PG_Tel
+  database "Postgres (AlertService)" as PG_Alert
+  database "Postgres (DeviceSimulatorService)" as PG_Sim
+  database "Postgres (TelemetryGateway)" as PG_Gw
+}
+
+cloud "RabbitMQ" as RMQ
+cloud "Prometheus/Grafana/Loki" as MON
+
+Admin --> ApiGateway : Использует
+ApiGateway --> PG_Api : Читает/пишет
+TelemetryService --> PG_Tel : Читает/пишет
+AlertService --> PG_Alert : Читает/пишет
+DeviceSimulatorService --> PG_Sim : Читает/пишет
+TelemetryGateway --> PG_Gw : Читает/пишет
+ApiGateway --> RMQ : Публикует/читает события
+TelemetryService --> RMQ
+AlertService --> RMQ
+DeviceSimulatorService --> RMQ
+TelemetryGateway --> RMQ
+ApiGateway --> MON : Экспортирует метрики/логи
+TelemetryService --> MON
+AlertService --> MON
+DeviceSimulatorService --> MON
+TelemetryGateway --> MON
+@enduml

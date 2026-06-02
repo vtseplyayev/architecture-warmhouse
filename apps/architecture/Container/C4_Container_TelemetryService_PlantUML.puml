@@ -1,0 +1,20 @@
+@startuml TelemetryService_Container
+' C4 Container Diagram for TelemetryService (PlantUML)
+
+package "TelemetryService" {
+  [Telemetry API] as API
+  [Consumers] as Consumers
+  [ApplicationDbContext] as DbCtx
+  database "Postgres" as PG_Tel
+  [Shared] as Shared
+  cloud "RabbitMQ" as RMQ
+}
+
+API --> DbCtx : Читает/пишет
+Consumers --> DbCtx : Читает/пишет
+API --> RMQ : Публикует события, request/response
+Consumers --> RMQ : Читает события, отвечает на запросы
+API --> Shared : Использует типы
+Consumers --> Shared : Использует типы
+DbCtx --> PG_Tel : Читает/пишет
+@enduml

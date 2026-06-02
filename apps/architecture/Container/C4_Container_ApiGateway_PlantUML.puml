@@ -1,0 +1,16 @@
+@startuml ApiGateway_Container
+' C4 Container Diagram for ApiGateway (PlantUML)
+
+package "ApiGateway" {
+  [REST API] as API
+  [ApplicationDbContext] as DbCtx
+  database "Postgres" as PG_Api
+  [Shared] as Shared
+  cloud "RabbitMQ" as RMQ
+}
+
+API --> DbCtx : Читает/пишет
+API --> RMQ : Публикует/читает события, request/response к другим сервисам
+API --> Shared : Использует типы
+DbCtx --> PG_Api : Читает/пишет
+@enduml
