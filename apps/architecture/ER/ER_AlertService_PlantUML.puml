@@ -1,0 +1,21 @@
+@startuml AlertService_ER
+' ER Diagram for AlertService (PlantUML)
+
+entity Alert {
+    * Id : int <<PK>>
+    --
+    * DeviceId : int
+    * Value : float
+    * MinValue : float
+    * MaxValue : float
+    * CreatedAt : datetime
+}
+
+note right of Alert
+  DeviceId — ссылка на Device
+  в ApiGateway (не FK, cross-service).
+  Создаётся при получении
+  TelemetryOutOfRangeEvent.
+end note
+
+@enduml

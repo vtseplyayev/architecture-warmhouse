@@ -1,0 +1,16 @@
+@startuml DeviceSimulatorService_Container
+' C4 Container Diagram for DeviceSimulatorService (PlantUML)
+
+package "DeviceSimulatorService" {
+  [Simulation Worker] as Worker
+  [ApplicationDbContext] as DbCtx
+  database "Postgres" as PG_Sim
+  [Shared] as Shared
+  cloud "RabbitMQ" as RMQ
+}
+
+Worker --> DbCtx : Читает/пишет
+Worker --> RMQ : Публикует события
+Worker --> Shared : Использует типы
+DbCtx --> PG_Sim : Читает/пишет
+@enduml

@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="../../../../../../source/repos/vtseplyayev/SmartHouse/src/Services/ApiService/ApiService.csproj" />
+  <Project Path="../../../../../../source/repos/vtseplyayev/SmartHouse/src/Services/DeviceSimulatorService/DeviceSimulatorService.csproj" />
+  <Project Path="../../../../../../source/repos/vtseplyayev/SmartHouse/src/Services/TelemetryGateway/TelemetryGateway.csproj" />
+  <Project Path="../../../../../../source/repos/vtseplyayev/SmartHouse/src/Services/TelemetryService/TelemetryService.csproj" />
+  <Project Path="../../../../../../source/repos/vtseplyayev/SmartHouse/src/Shared/Shared.csproj" />
+</Solution>

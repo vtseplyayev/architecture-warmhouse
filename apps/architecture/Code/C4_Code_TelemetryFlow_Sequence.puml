@@ -1,0 +1,67 @@
+@startuml TelemetryFlow_Sequence
+' C4 Code Level — Sequence Diagram: Telemetry Flow (критический путь)
+' Описывает, как показание датчика проходит от симулятора до создания алерта.
+
+title Последовательность обработки телеметрии (C4 Code Level)
+
+skinparam sequenceArrowThickness 2
+skinparam roundcorner 8
+skinparam shadowing false
+
+participant "SimulationWorker\n(DeviceSimulatorService)" as Worker
+participant "RabbitMQ" as RMQ
+participant "TelemetrySimulation\nReceivedConsumer\n(TelemetryService)" as SimConsumer
+participant "ApplicationDbContext\n(TelemetryService)" as DbTel
+database "PostgreSQL\n(TelemetryService)" as PG_Tel
+participant "TelemetryOutOfRange\nConsumer\n(AlertService)" as AlertConsumer
+participant "ApplicationDbContext\n(AlertService)" as DbAlert
+database "PostgreSQL\n(AlertService)" as PG_Alert
+participant "NotificationService\n(AlertService)" as NotifSvc
+
+== Генерация симулированного показания ==
+
+Worker -> Worker : Таймер сработал\nгенерирует значение value\nв диапазоне [MinValue, MaxValue]
+Worker -> RMQ : Публикует TelemetrySimulationReceivedEvent\n{ DeviceId, Value, Timestamp }
+
+== Обработка в TelemetryService ==
+
+RMQ -> SimConsumer : Доставляет TelemetrySimulationReceivedEvent
+activate SimConsumer
+
+SimConsumer -> DbTel : Читает TelemetryDevice по DeviceId
+DbTel -> PG_Tel : SELECT * FROM TelemetryDevices WHERE DeviceId = ?
+PG_Tel --> DbTel : TelemetryDevice { MinValue, MaxValue, Status }
+DbTel --> SimConsumer : TelemetryDevice
+
+alt Устройство не найдено или неактивно
+    SimConsumer --> RMQ : (пропускает сообщение)
+else Устройство активно
+    SimConsumer -> DbTel : Создаёт TelemetryReading { DeviceId, Value, Timestamp }
+    DbTel -> PG_Tel : INSERT INTO TelemetryReadings
+    PG_Tel --> DbTel : OK
+
+    alt value < MinValue || value > MaxValue
+        SimConsumer -> RMQ : Публикует TelemetryOutOfRangeEvent\n{ DeviceId, Value, MinValue, MaxValue }
+    end
+end
+
+deactivate SimConsumer
+
+== Создание алерта в AlertService ==
+
+RMQ -> AlertConsumer : Доставляет TelemetryOutOfRangeEvent
+activate AlertConsumer
+
+AlertConsumer -> DbAlert : Создаёт Alert\n{ DeviceId, Value, MinValue, MaxValue, CreatedAt }
+DbAlert -> PG_Alert : INSERT INTO Alerts
+PG_Alert --> DbAlert : OK
+DbAlert --> AlertConsumer : Alert { Id }
+
+AlertConsumer -> NotifSvc : SendNotification(alert)
+activate NotifSvc
+NotifSvc --> AlertConsumer : OK (уведомление отправлено)
+deactivate NotifSvc
+
+deactivate AlertConsumer
+
+@enduml

@@ -1,0 +1,24 @@
+@startuml AlertService_Component
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+LAYOUT_WITH_LEGEND()
+title C4 Component Diagram — AlertService
+
+Container_Boundary(as, "AlertService") {
+    Component(alert_api, "Alert API", "ASP.NET Core", "REST API: возвращает список алертов по deviceId. Отвечает на RabbitMQ request/response запросы от ApiGateway.")
+    Component(out_of_range, "TelemetryOutOfRangeConsumer", "MassTransit Consumer", "Получает TelemetryOutOfRangeEvent от TelemetryService. Создаёт Alert. Вызывает NotificationService.")
+    Component(notif_svc, "NotificationService", ".NET Service", "Внутренний компонент. Отправляет уведомления (e-mail / push) о нарушении пороговых значений.")
+    Component(db_ctx, "ApplicationDbContext", "Entity Framework Core", "ORM-слой. Управляет сущностью Alert.")
+}
+
+ContainerDb_Ext(db_alert, "PostgreSQL (AlertService)", "PostgreSQL", "Хранит Alert.")
+Container_Ext(rmq, "RabbitMQ", "Message Broker", "Асинхронный брокер сообщений.")
+
+Rel(alert_api, db_ctx, "Читает Alert по запросу")
+Rel(alert_api, rmq, "Отвечает на GetAlertsRequest", "AMQP")
+Rel(rmq, out_of_range, "TelemetryOutOfRangeEvent", "AMQP")
+Rel(out_of_range, db_ctx, "Создаёт Alert")
+Rel(out_of_range, notif_svc, "Отправить уведомление")
+Rel(db_ctx, db_alert, "SQL запросы", "TCP 5432")
+
+@enduml

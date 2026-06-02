@@ -1,0 +1,66 @@
+@startuml SmartHouse_C4_Container
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+LAYOUT_WITH_LEGEND()
+
+title C4 Container Diagram — SmartHouse (To-Be микросервисная архитектура)
+
+Person(admin, "Администратор / Пользователь", "Управляет устройствами, просматривает телеметрию и алерты через REST API.")
+
+System_Ext(iot_real, "IoT-устройства (реальные)", "Физические датчики температуры и актуаторы. Отправляют показания по HTTP.")
+System_Ext(monitoring, "Prometheus / Grafana / Loki", "Сбор метрик, трассировок и логов всех сервисов.")
+
+System_Boundary(smarthome, "SmartHouse Platform") {
+
+    Container(api_gateway, "ApiGateway", ".NET / ASP.NET Core", "Единая точка входа для клиентов. Управляет зданиями, устройствами, модулями. Публикует события об изменениях устройств. Агрегирует телеметрию и алерты через RabbitMQ request/response.")
+    ContainerDb(db_api, "PostgreSQL\n(ApiGateway)", "PostgreSQL 15", "Хранит Building, Device, Module.")
+
+    Container(telemetry_gateway, "TelemetryGateway", ".NET / ASP.NET Core", "Принимает телеметрию от реальных IoT-устройств. Синхронизирует список устройств из событий RabbitMQ. Публикует TelemetryReceivedEvent.")
+    ContainerDb(db_gw, "PostgreSQL\n(TelemetryGateway)", "PostgreSQL 15", "Хранит GatewayDevice (локальная копия устройств).")
+
+    Container(device_sim, "DeviceSimulatorService", ".NET / Worker Service", "Симулирует IoT-устройства для тестовых и демо-сценариев. Периодически публикует TelemetrySimulationReceivedEvent.")
+    ContainerDb(db_sim, "PostgreSQL\n(DeviceSimulator)", "PostgreSQL 15", "Хранит SimulatedDevice.")
+
+    Container(telemetry_svc, "TelemetryService", ".NET / ASP.NET Core", "Центральный сервис телеметрии. Получает показания из RabbitMQ (реальные и симулированные). Хранит историю. Проверяет пороговые значения. Публикует TelemetryOutOfRangeEvent.")
+    ContainerDb(db_tel, "PostgreSQL\n(TelemetryService)", "PostgreSQL 15", "Хранит TelemetryDevice, TelemetryReading.")
+
+    Container(alert_svc, "AlertService", ".NET / ASP.NET Core", "Получает события о выходе показаний за пределы нормы. Создаёт и хранит алерты. Уведомляет заинтересованные стороны.")
+    ContainerDb(db_alert, "PostgreSQL\n(AlertService)", "PostgreSQL 15", "Хранит Alert.")
+
+    Container(rmq, "RabbitMQ", "RabbitMQ 3", "Асинхронный брокер сообщений. Обеспечивает event-driven взаимодействие между микросервисами и request/response через MassTransit.")
+}
+
+' ── Пользователь → ApiGateway ──────────────────────────────────────────────
+Rel(admin, api_gateway, "REST API запросы (CRUD устройств, просмотр телеметрии/алертов)", "HTTPS / JSON")
+
+' ── IoT → TelemetryGateway ─────────────────────────────────────────────────
+Rel(iot_real, telemetry_gateway, "POST /telemetry — отправка показаний", "HTTP / JSON")
+
+' ── ApiGateway ↔ БД и брокер ───────────────────────────────────────────────
+Rel(api_gateway, db_api, "Читает/пишет Building, Device, Module", "SQL / TCP 5432")
+Rel(api_gateway, rmq, "Публикует: DeviceCreatedEvent, DeviceUpdatedEvent, DeviceDeletedEvent, DeviceActivateDeactivateEvent; Request/Response: GetTelemetry, GetAlerts", "AMQP")
+
+' ── TelemetryGateway ↔ БД и брокер ────────────────────────────────────────
+Rel(telemetry_gateway, db_gw, "Читает/пишет GatewayDevice", "SQL / TCP 5432")
+Rel(telemetry_gateway, rmq, "Подписывается: Device* события; Публикует: TelemetryReceivedEvent", "AMQP")
+
+' ── DeviceSimulatorService ↔ БД и брокер ──────────────────────────────────
+Rel(device_sim, db_sim, "Читает/пишет SimulatedDevice", "SQL / TCP 5432")
+Rel(device_sim, rmq, "Подписывается: Device* события; Публикует: TelemetrySimulationReceivedEvent", "AMQP")
+
+' ── TelemetryService ↔ БД и брокер ────────────────────────────────────────
+Rel(telemetry_svc, db_tel, "Читает/пишет TelemetryDevice, TelemetryReading", "SQL / TCP 5432")
+Rel(telemetry_svc, rmq, "Подписывается: TelemetryReceivedEvent, TelemetrySimulationReceivedEvent, Device* события; Публикует: TelemetryOutOfRangeEvent; Отвечает: GetTelemetry", "AMQP")
+
+' ── AlertService ↔ БД и брокер ────────────────────────────────────────────
+Rel(alert_svc, db_alert, "Читает/пишет Alert", "SQL / TCP 5432")
+Rel(alert_svc, rmq, "Подписывается: TelemetryOutOfRangeEvent; Отвечает: GetAlerts", "AMQP")
+
+' ── Мониторинг ─────────────────────────────────────────────────────────────
+Rel(api_gateway, monitoring, "Метрики / логи", "HTTP /metrics, Promtail")
+Rel(telemetry_gateway, monitoring, "Метрики / логи", "HTTP /metrics, Promtail")
+Rel(device_sim, monitoring, "Метрики / логи", "HTTP /metrics, Promtail")
+Rel(telemetry_svc, monitoring, "Метрики / логи", "HTTP /metrics, Promtail")
+Rel(alert_svc, monitoring, "Метрики / логи", "HTTP /metrics, Promtail")
+
+@enduml

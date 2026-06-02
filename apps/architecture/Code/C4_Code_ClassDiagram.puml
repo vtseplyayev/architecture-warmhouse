@@ -1,0 +1,172 @@
+@startuml SmartHouse_ClassDiagram
+' C4 Code Level — UML Class Diagram: Основные сущности To-Be системы
+
+title UML Class Diagram — Ключевые сущности (C4 Code Level)
+
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam roundcorner 6
+
+' ════════════════════════════════════════════
+' ApiGateway Domain
+' ════════════════════════════════════════════
+package "ApiGateway Domain" #EEF6FB {
+
+    class Building {
+        +Id : int
+        +Name : string
+        +Address : string
+        +Devices : ICollection<Device>
+    }
+
+    class Device {
+        +Id : int
+        +Name : string
+        +DeviceAddress : string
+        +Unit : UnitType
+        +Status : DeviceStatus
+        +MinValue : double
+        +MaxValue : double
+        +BuildingId : int
+        +Building : Building
+        +Modules : ICollection<Module>
+    }
+
+    class Module {
+        +Id : int
+        +Name : string
+        +DeviceId : int
+        +Device : Device
+    }
+
+    enum DeviceStatus {
+        Active
+        Inactive
+    }
+
+    enum UnitType {
+        Temperature
+        Humidity
+        Pressure
+    }
+
+    Building "1" *-- "many" Device : contains >
+    Device "1" *-- "many" Module : contains >
+    Device --> DeviceStatus
+    Device --> UnitType
+}
+
+' ════════════════════════════════════════════
+' TelemetryGateway Domain
+' ════════════════════════════════════════════
+package "TelemetryGateway Domain" #EEF9F1 {
+
+    class GatewayDevice {
+        +Id : int
+        +DeviceId : int
+        +Name : string
+        +DeviceAddress : string
+        +Status : DeviceStatus
+    }
+}
+
+' ════════════════════════════════════════════
+' DeviceSimulator Domain
+' ════════════════════════════════════════════
+package "DeviceSimulator Domain" #FFF8EE {
+
+    class SimulatedDevice {
+        +Id : int
+        +DeviceId : int
+        +Name : string
+        +MinValue : double
+        +MaxValue : double
+        +Status : DeviceStatus
+    }
+}
+
+' ════════════════════════════════════════════
+' TelemetryService Domain
+' ════════════════════════════════════════════
+package "TelemetryService Domain" #FEF9E7 {
+
+    class TelemetryDevice {
+        +Id : int
+        +DeviceId : int
+        +Name : string
+        +DeviceAddress : string
+        +Unit : UnitType
+        +Status : DeviceStatus
+        +MinValue : double
+        +MaxValue : double
+        +Readings : ICollection<TelemetryReading>
+    }
+
+    class TelemetryReading {
+        +Id : int
+        +DeviceId : int
+        +Value : double
+        +Timestamp : DateTime
+        +TelemetryDevice : TelemetryDevice
+    }
+
+    TelemetryDevice "1" *-- "many" TelemetryReading : has >
+}
+
+' ════════════════════════════════════════════
+' AlertService Domain
+' ════════════════════════════════════════════
+package "AlertService Domain" #FDF2F8 {
+
+    class Alert {
+        +Id : int
+        +DeviceId : int
+        +Value : double
+        +MinValue : double
+        +MaxValue : double
+        +CreatedAt : DateTime
+    }
+}
+
+' ════════════════════════════════════════════
+' Shared Contracts (события RabbitMQ)
+' ════════════════════════════════════════════
+package "Shared Contracts" #F5F5F5 {
+
+    interface IDeviceCreatedEvent {
+        +DeviceId : int
+        +Name : string
+        +DeviceAddress : string
+        +Unit : UnitType
+        +Status : DeviceStatus
+        +MinValue : double
+        +MaxValue : double
+    }
+
+    interface ITelemetryReceivedEvent {
+        +DeviceId : int
+        +Value : double
+        +Timestamp : DateTime
+    }
+
+    interface ITelemetryOutOfRangeEvent {
+        +DeviceId : int
+        +Value : double
+        +MinValue : double
+        +MaxValue : double
+        +Timestamp : DateTime
+    }
+}
+
+' ════════════════════════════════════════════
+' Зависимости (через события)
+' ════════════════════════════════════════════
+Device ..> IDeviceCreatedEvent : publishes >
+TelemetryDevice ..> IDeviceCreatedEvent : consumes >
+GatewayDevice ..> IDeviceCreatedEvent : consumes >
+SimulatedDevice ..> IDeviceCreatedEvent : consumes >
+
+TelemetryReading ..> ITelemetryReceivedEvent : created from >
+Alert ..> ITelemetryOutOfRangeEvent : created from >
+
+@enduml

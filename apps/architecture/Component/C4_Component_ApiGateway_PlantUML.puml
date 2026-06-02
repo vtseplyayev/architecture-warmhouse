@@ -1,0 +1,35 @@
+@startuml ApiGateway_Component
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+LAYOUT_WITH_LEGEND()
+title C4 Component Diagram — ApiGateway
+
+Container_Boundary(api_gateway, "ApiGateway") {
+    Component(rest_api, "REST API (ASP.NET Core)", "ASP.NET Core Minimal API / Controllers", "Маршрутизация HTTP-запросов к соответствующим контроллерам.")
+    Component(building_ctrl, "BuildingController", ".NET Controller", "CRUD операции с зданиями. Публикует DeviceCreatedEvent при добавлении устройства.")
+    Component(device_ctrl, "DeviceController", ".NET Controller", "CRUD операции с устройствами, активация/деактивация. Публикует Device* события.")
+    Component(module_ctrl, "ModuleController", ".NET Controller", "CRUD операции с модулями устройств.")
+    Component(request_client, "RabbitMQ RequestClient", "MassTransit RequestClient", "Синхронные request/response запросы к TelemetryService и AlertService через RabbitMQ.")
+    Component(db_ctx, "ApplicationDbContext", "Entity Framework Core", "ORM-слой для работы с PostgreSQL. Управляет сущностями Building, Device, Module.")
+}
+
+ContainerDb_Ext(db_api, "PostgreSQL (ApiGateway)", "PostgreSQL", "Хранит Building, Device, Module.")
+Container_Ext(rmq, "RabbitMQ", "Message Broker", "Асинхронный брокер сообщений.")
+Container_Ext(tel_svc, "TelemetryService", "Microservice", "Обрабатывает запросы на получение телеметрии.")
+Container_Ext(alert_svc, "AlertService", "Microservice", "Обрабатывает запросы на получение алертов.")
+
+Rel(rest_api, building_ctrl, "Делегирует /buildings/* запросы")
+Rel(rest_api, device_ctrl, "Делегирует /devices/* запросы")
+Rel(rest_api, module_ctrl, "Делегирует /modules/* запросы")
+Rel(building_ctrl, db_ctx, "Читает/пишет Building")
+Rel(device_ctrl, db_ctx, "Читает/пишет Device")
+Rel(module_ctrl, db_ctx, "Читает/пишет Module")
+Rel(db_ctx, db_api, "SQL запросы", "TCP 5432")
+Rel(device_ctrl, rmq, "Публикует Device* события", "AMQP")
+Rel(building_ctrl, request_client, "Запрашивает телеметрию/алерты")
+Rel(device_ctrl, request_client, "Запрашивает телеметрию/алерты")
+Rel(request_client, rmq, "Request/Response", "AMQP")
+Rel(rmq, tel_svc, "GetTelemetryRequest", "AMQP")
+Rel(rmq, alert_svc, "GetAlertsRequest", "AMQP")
+
+@enduml

@@ -1,0 +1,19 @@
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: 'apigateway'
+    static_configs:
+      - targets: ['apigateway:80']
+  - job_name: 'telemetryservice'
+    static_configs:
+      - targets: ['telemetryservice:80']
+  - job_name: 'alertservice'
+    static_configs:
+      - targets: ['alertservice:80']
+  - job_name: 'devicesimulatorservice'
+    static_configs:
+      - targets: ['devicesimulatorservice:80']
+  - job_name: 'telemetrygateway'
+    static_configs:
+      - targets: ['telemetrygateway:80']

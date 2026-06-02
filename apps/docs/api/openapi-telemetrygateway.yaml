@@ -1,0 +1,130 @@
+openapi: "3.0.3"
+info:
+  title: SmartHouse — TelemetryGateway REST API
+  description: |
+    Принимает показания телеметрии от реальных IoT-устройств.
+    Проверяет, зарегистрировано ли устройство, и публикует событие `TelemetryReceivedEvent` в RabbitMQ.
+  version: "1.0.0"
+
+servers:
+  - url: http://localhost:5002
+    description: Локальная среда разработки
+
+tags:
+  - name: Telemetry
+    description: Приём телеметрии от IoT-устройств
+
+paths:
+
+  /telemetry:
+    post:
+      tags: [Telemetry]
+      summary: Принять показание от IoT-устройства
+      description: |
+        IoT-устройство отправляет своё текущее показание.
+        TelemetryGateway проверяет наличие устройства в локальном реестре (`GatewayDevice`).
+
+        - Если устройство найдено → публикует `TelemetryReceivedEvent` в RabbitMQ.
+        - Если устройство не найдено → возвращает `404 Not Found`.
+
+        Устройство попадает в реестр автоматически после создания в ApiGateway
+        (через `DeviceCreatedEvent`).
+      operationId: receiveTelemetry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TelemetryDto"
+            examples:
+              temperature_reading:
+                summary: Показание датчика температуры
+                value:
+                  deviceId: 1
+                  name: "Датчик температуры — Гостиная"
+                  locationAddress: "192.168.1.101"
+                  type: 0
+                  unit: 0
+                  status: 1
+                  value: 23.7
+                  minValue: 18.0
+                  maxValue: 26.0
+              humidity_reading:
+                summary: Показание датчика влажности
+                value:
+                  deviceId: 3
+                  name: "Датчик влажности — Кухня"
+                  locationAddress: "192.168.1.103"
+                  type: 1
+                  unit: 1
+                  status: 1
+                  value: 65.0
+                  minValue: 40.0
+                  maxValue: 70.0
+      responses:
+        "200":
+          description: Показание принято и опубликовано в RabbitMQ
+        "404":
+          description: |
+            Устройство не найдено в реестре TelemetryGateway.
+            Убедитесь, что устройство создано в ApiGateway и имеет статус Active.
+        "400":
+          description: Некорректные данные запроса
+        "500":
+          description: Внутренняя ошибка сервера
+
+components:
+  schemas:
+
+    TelemetryDto:
+      type: object
+      required: [deviceId, name, type, unit, value]
+      properties:
+        deviceId:
+          type: integer
+          description: Идентификатор устройства (совпадает с Device.Id в ApiGateway)
+          example: 1
+        name:
+          type: string
+          description: Название устройства
+          example: "Датчик температуры — Гостиная"
+        locationAddress:
+          type: string
+          description: IP-адрес или физический адрес устройства
+          example: "192.168.1.101"
+        type:
+          $ref: "#/components/schemas/DeviceType"
+        unit:
+          $ref: "#/components/schemas/UnitType"
+        status:
+          $ref: "#/components/schemas/DeviceStatus"
+        value:
+          type: number
+          format: float
+          description: Текущее измеренное значение
+          example: 23.7
+        minValue:
+          type: number
+          format: float
+          description: Нижний допустимый порог (информационно)
+          example: 18.0
+        maxValue:
+          type: number
+          format: float
+          description: Верхний допустимый порог (информационно)
+          example: 26.0
+
+    DeviceStatus:
+      type: integer
+      enum: [0, 1]
+      description: "0 = Inactive, 1 = Active"
+
+    DeviceType:
+      type: integer
+      enum: [0, 1, 2]
+      description: "0 = TemperatureSensor, 1 = HumiditySensor, 2 = PressureSensor"
+
+    UnitType:
+      type: integer
+      enum: [0, 1, 2]
+      description: "0 = Celsius (°C), 1 = Percent (%), 2 = Pascal (Pa)"
